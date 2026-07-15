@@ -11,6 +11,7 @@ import {
 } from 'wagmi'
 import { formatBnb, shortAddress } from '../lib/format'
 import { activeChain, activeRpcUrl, defaultChainId } from '../config/wagmi'
+import { ensureNetworkInWallet } from '../lib/ensureNetwork'
 import { isWalletAddableRpc, networkAddHint } from '../lib/rpc'
 import { WalletIcon } from './WalletIcon'
 import { ModalPortal } from './ModalPortal'
@@ -19,14 +20,15 @@ export function ConnectButton() {
   const { address, isConnected, status } = useAccount()
   const chainId = useChainId()
   const { disconnect } = useDisconnect()
-  const { switchChain, isPending: isSwitching, error: switchError, reset: resetSwitch } =
-    useSwitchChain()
+  const { switchChainAsync, isPending: isSwitching, reset: resetSwitch } = useSwitchChain()
   const { connect, isPending: isConnecting, error, reset } = useConnect()
   const connectors = useConnectors()
   const { data: balance } = useBalance({ address })
   const [open, setOpen] = useState(false)
   const [pendingUid, setPendingUid] = useState<string | null>(null)
-  const [manualHelp, setManualHelp] = useState(false)
+  const [networkModal, setNetworkModal] = useState(false)
+  const [networkBusy, setNetworkBusy] = useState(false)
+  const [networkMsg, setNetworkMsg] = useState<string | null>(null)
 
   const wrongNetwork = isConnected && chainId !== defaultChainId
   const symbol = activeChain.nativeCurrency.symbol
@@ -43,6 +45,16 @@ export function ConnectButton() {
   }, [isConnected])
 
   useEffect(() => {
+    if (wrongNetwork) {
+      setNetworkModal(true)
+      setNetworkMsg(null)
+    } else {
+      setNetworkModal(false)
+      setNetworkMsg(null)
+    }
+  }, [wrongNetwork])
+
+  useEffect(() => {
     if (!open) return
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -51,44 +63,49 @@ export function ConnectButton() {
     }
   }, [open])
 
-  useEffect(() => {
-    if (!switchError) return
-    const msg = switchError.message || ''
-    if (/HTTPS url 'rpcUrls'|Invalid parameters|rpcUrls/i.test(msg)) {
-      setManualHelp(true)
+  async function addOrSwitchNetwork() {
+    setNetworkBusy(true)
+    setNetworkMsg(null)
+    resetSwitch()
+    try {
+      // Prefer wagmi when RPC is wallet-addable
+      if (canAutoAdd) {
+        try {
+          await switchChainAsync({ chainId: defaultChainId })
+          setNetworkModal(false)
+          return
+        } catch {
+          /* fall through to EIP-3085 */
+        }
+      }
+
+      const result = await ensureNetworkInWallet(activeChain, activeRpcUrl)
+      if (result.ok) {
+        setNetworkModal(false)
+        return
+      }
+      setNetworkMsg(result.message)
+    } catch (e) {
+      setNetworkMsg((e as Error)?.message || 'Could not add / switch network.')
+    } finally {
+      setNetworkBusy(false)
     }
-  }, [switchError])
+  }
 
   if (isConnected && address) {
     return (
       <div className="wallet-cluster">
         {wrongNetwork ? (
-          <>
-            <button
-              className="btn btn-warn"
-              disabled={isSwitching}
-              onClick={() => {
-                resetSwitch()
-                if (!canAutoAdd) {
-                  setManualHelp(true)
-                  return
-                }
-                switchChain(
-                  { chainId: defaultChainId },
-                  {
-                    onError: () => setManualHelp(true),
-                  },
-                )
-              }}
-            >
-              Switch to {activeChain.name}
-            </button>
-            {manualHelp ? (
-              <ModalPortal>
-                <ManualNetworkHelp onClose={() => setManualHelp(false)} />
-              </ModalPortal>
-            ) : null}
-          </>
+          <button
+            className="btn btn-warn"
+            disabled={networkBusy || isSwitching}
+            onClick={() => {
+              setNetworkModal(true)
+              void addOrSwitchNetwork()
+            }}
+          >
+            {networkBusy || isSwitching ? 'Adding…' : `Add / Switch ${activeChain.name}`}
+          </button>
         ) : (
           <span className="pill">
             {activeChain.name} · {formatBnb(balance?.value)} {symbol}
@@ -98,6 +115,17 @@ export function ConnectButton() {
         <button className="btn btn-ghost" onClick={() => disconnect()}>
           Disconnect
         </button>
+
+        {networkModal && wrongNetwork ? (
+          <ModalPortal>
+            <NetworkSetupModal
+              busy={networkBusy || isSwitching}
+              message={networkMsg}
+              onClose={() => setNetworkModal(false)}
+              onAdd={addOrSwitchNetwork}
+            />
+          </ModalPortal>
+        ) : null}
       </div>
     )
   }
@@ -110,11 +138,8 @@ export function ConnectButton() {
 
   function pick(connector: Connector) {
     setPendingUid(connector.uid)
-    // Avoid wallet_addEthereumChain with non-HTTPS LAN RPC (MetaMask rejects it).
     connect(
-      canAutoAdd
-        ? { connector, chainId: defaultChainId }
-        : { connector },
+      canAutoAdd ? { connector, chainId: defaultChainId } : { connector },
       {
         onError: () => setPendingUid(null),
         onSuccess: () => {
@@ -199,19 +224,24 @@ export function ConnectButton() {
           </div>
         </ModalPortal>
       ) : null}
-
-      {manualHelp && !isConnected ? (
-        <ModalPortal>
-          <ManualNetworkHelp onClose={() => setManualHelp(false)} />
-        </ModalPortal>
-      ) : null}
     </div>
   )
 }
 
-function ManualNetworkHelp({ onClose }: { onClose: () => void }) {
+function NetworkSetupModal({
+  busy,
+  message,
+  onClose,
+  onAdd,
+}: {
+  busy: boolean
+  message: string | null
+  onClose: () => void
+  onAdd: () => void
+}) {
   const [copied, setCopied] = useState<string | null>(null)
   const hexId = `0x${defaultChainId.toString(16)}`
+  const needsManual = Boolean(message && /HTTPS|manually|localhost/i.test(message))
 
   async function copy(label: string, value: string) {
     try {
@@ -223,6 +253,21 @@ function ManualNetworkHelp({ onClose }: { onClose: () => void }) {
     }
   }
 
+  async function copyAll() {
+    const blob = [
+      `Network name: ${activeChain.name}`,
+      `RPC URL: ${activeRpcUrl}`,
+      `Chain ID: ${defaultChainId}`,
+      `Currency symbol: ${activeChain.nativeCurrency.symbol}`,
+      activeChain.blockExplorers?.default?.url
+        ? `Block explorer: ${activeChain.blockExplorers.default.url}`
+        : '',
+    ]
+      .filter(Boolean)
+      .join('\n')
+    await copy('All', blob)
+  }
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
@@ -230,12 +275,12 @@ function ManualNetworkHelp({ onClose }: { onClose: () => void }) {
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="manual-network-title"
+        aria-labelledby="network-setup-title"
       >
         <header className="wallet-picker-head">
           <div>
-            <p className="sheet-kicker">Wallet setup</p>
-            <h2 id="manual-network-title">Add network manually</h2>
+            <p className="sheet-kicker">Wrong network</p>
+            <h2 id="network-setup-title">Add {activeChain.name} to wallet</h2>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Close">
             ✕
@@ -244,21 +289,44 @@ function ManualNetworkHelp({ onClose }: { onClose: () => void }) {
 
         <div className="wallet-picker-list">
           <p className="muted" style={{ margin: '0 2px 6px' }}>
-            MetaMask rejects automatic add for HTTP LAN RPC. In MetaMask: Settings → Networks →
-            Add a network manually. Then switch to {activeChain.name}.
+            Your wallet is on another chain. Approve the MetaMask prompt to add / switch to{' '}
+            {activeChain.name} (chainId {defaultChainId}).
           </p>
-          <CopyRow label="Network name" value={activeChain.name} copied={copied} onCopy={copy} />
-          <CopyRow label="RPC URL" value={activeRpcUrl} copied={copied} onCopy={copy} />
-          <CopyRow label="Chain ID" value={String(defaultChainId)} copied={copied} onCopy={copy} />
-          <CopyRow label="Chain ID (hex)" value={hexId} copied={copied} onCopy={copy} />
-          <CopyRow
-            label="Currency symbol"
-            value={activeChain.nativeCurrency.symbol}
-            copied={copied}
-            onCopy={copy}
-          />
+
+          <button
+            type="button"
+            className="btn btn-primary btn-lg"
+            style={{ width: '100%' }}
+            disabled={busy}
+            onClick={onAdd}
+          >
+            {busy ? 'Waiting for wallet…' : 'Add / Switch in MetaMask'}
+          </button>
+
+          {message ? <p className="error-inline wallet-picker-error">{message}</p> : null}
+
+          {needsManual || !isWalletAddableRpc(activeRpcUrl) ? (
+            <>
+              <p className="muted" style={{ margin: '8px 2px 0' }}>
+                If MetaMask blocks auto-add (HTTP LAN RPC), add the network manually:
+                Settings → Networks → Add a network manually. Then press the button above again.
+              </p>
+              <button type="button" className="btn btn-ghost" style={{ width: '100%' }} onClick={copyAll}>
+                {copied === 'All' ? 'Copied all fields' : 'Copy all network fields'}
+              </button>
+              <CopyRow label="Network name" value={activeChain.name} copied={copied} onCopy={copy} />
+              <CopyRow label="RPC URL" value={activeRpcUrl} copied={copied} onCopy={copy} />
+              <CopyRow label="Chain ID" value={String(defaultChainId)} copied={copied} onCopy={copy} />
+              <CopyRow label="Chain ID (hex)" value={hexId} copied={copied} onCopy={copy} />
+              <CopyRow
+                label="Currency symbol"
+                value={activeChain.nativeCurrency.symbol}
+                copied={copied}
+                onCopy={copy}
+              />
+            </>
+          ) : null}
         </div>
-        <p className="wallet-picker-note">App RPC still works over HTTP; only the wallet add-network API needs HTTPS/localhost.</p>
       </div>
     </div>
   )
