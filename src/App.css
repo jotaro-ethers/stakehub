@@ -377,6 +377,8 @@
 }
 
 .wallet-picker {
+  position: relative;
+  z-index: 1;
   width: min(420px, 100%);
   background: var(--bg-panel);
   border: 1px solid var(--accent);
@@ -773,7 +775,7 @@
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: 9000;
   display: grid;
   place-items: center;
   padding: 20px;

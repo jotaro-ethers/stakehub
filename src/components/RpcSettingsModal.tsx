@@ -9,6 +9,7 @@ import {
   validateNetworkConfig,
 } from '../config/network'
 import { activeRpcUrl } from '../config/wagmi'
+import { ModalPortal } from './ModalPortal'
 
 type Props = {
   open: boolean
@@ -63,6 +64,7 @@ export function RpcSettingsModal({ open, onClose }: Props) {
   }
 
   return (
+    <ModalPortal>
     <div className="modal-backdrop" onClick={onClose}>
       <div
         className="sheet sheet-settings"
@@ -185,5 +187,6 @@ export function RpcSettingsModal({ open, onClose }: Props) {
         </footer>
       </div>
     </div>
+    </ModalPortal>
   )
 }

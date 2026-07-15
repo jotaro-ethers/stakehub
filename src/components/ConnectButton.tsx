@@ -13,6 +13,7 @@ import { formatBnb, shortAddress } from '../lib/format'
 import { activeChain, activeRpcUrl, defaultChainId } from '../config/wagmi'
 import { isWalletAddableRpc, networkAddHint } from '../lib/rpc'
 import { WalletIcon } from './WalletIcon'
+import { ModalPortal } from './ModalPortal'
 
 export function ConnectButton() {
   const { address, isConnected, status } = useAccount()
@@ -82,7 +83,11 @@ export function ConnectButton() {
             >
               Switch to {activeChain.name}
             </button>
-            {manualHelp ? <ManualNetworkHelp onClose={() => setManualHelp(false)} /> : null}
+            {manualHelp ? (
+              <ModalPortal>
+                <ManualNetworkHelp onClose={() => setManualHelp(false)} />
+              </ModalPortal>
+            ) : null}
           </>
         ) : (
           <span className="pill">
@@ -131,69 +136,75 @@ export function ConnectButton() {
       </button>
 
       {open ? (
-        <div className="modal-backdrop" onClick={() => !isConnecting && setOpen(false)}>
-          <div
-            className="wallet-picker"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="wallet-picker-title"
-          >
-            <header className="wallet-picker-head">
-              <div>
-                <p className="sheet-kicker">Choose provider</p>
-                <h2 id="wallet-picker-title">Connect Wallet</h2>
+        <ModalPortal>
+          <div className="modal-backdrop" onClick={() => !isConnecting && setOpen(false)}>
+            <div
+              className="wallet-picker"
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="wallet-picker-title"
+            >
+              <header className="wallet-picker-head">
+                <div>
+                  <p className="sheet-kicker">Choose provider</p>
+                  <h2 id="wallet-picker-title">Connect Wallet</h2>
+                </div>
+                <button
+                  className="icon-btn"
+                  onClick={() => setOpen(false)}
+                  disabled={isConnecting}
+                  aria-label="Close"
+                >
+                  ✕
+                </button>
+              </header>
+
+              <div className="wallet-picker-list">
+                {providers.map((connector) => {
+                  const busy = isConnecting && pendingUid === connector.uid
+                  return (
+                    <button
+                      key={connector.uid}
+                      type="button"
+                      className="wallet-option"
+                      disabled={isConnecting}
+                      onClick={() => pick(connector)}
+                    >
+                      <span className="wallet-option-icon">
+                        {connector.icon ? (
+                          <img src={connector.icon} alt="" width={28} height={28} />
+                        ) : (
+                          <WalletIcon name={connector.name} id={connector.id} />
+                        )}
+                      </span>
+                      <span className="wallet-option-copy">
+                        <strong>{prettyName(connector.name)}</strong>
+                        <small>{providerHint(connector)}</small>
+                      </span>
+                      <span className="wallet-option-trailing">
+                        {busy ? <span className="tx-spinner sm" /> : '→'}
+                      </span>
+                    </button>
+                  )
+                })}
               </div>
-              <button
-                className="icon-btn"
-                onClick={() => setOpen(false)}
-                disabled={isConnecting}
-                aria-label="Close"
-              >
-                ✕
-              </button>
-            </header>
 
-            <div className="wallet-picker-list">
-              {providers.map((connector) => {
-                const busy = isConnecting && pendingUid === connector.uid
-                return (
-                  <button
-                    key={connector.uid}
-                    type="button"
-                    className="wallet-option"
-                    disabled={isConnecting}
-                    onClick={() => pick(connector)}
-                  >
-                    <span className="wallet-option-icon">
-                      {connector.icon ? (
-                        <img src={connector.icon} alt="" width={28} height={28} />
-                      ) : (
-                        <WalletIcon name={connector.name} id={connector.id} />
-                      )}
-                    </span>
-                    <span className="wallet-option-copy">
-                      <strong>{prettyName(connector.name)}</strong>
-                      <small>{providerHint(connector)}</small>
-                    </span>
-                    <span className="wallet-option-trailing">
-                      {busy ? <span className="tx-spinner sm" /> : '→'}
-                    </span>
-                  </button>
-                )
-              })}
+              {error ? <p className="error-inline wallet-picker-error">{error.message}</p> : null}
+              {rpcHint ? <p className="wallet-picker-note">{rpcHint}</p> : null}
+              <p className="wallet-picker-note">
+                Target: {activeChain.name} (chainId {activeChain.id})
+              </p>
             </div>
-
-            {error ? <p className="error-inline wallet-picker-error">{error.message}</p> : null}
-            {rpcHint ? <p className="wallet-picker-note">{rpcHint}</p> : null}
-            <p className="wallet-picker-note">
-              Target: {activeChain.name} (chainId {activeChain.id})
-            </p>
           </div>
-        </div>
+        </ModalPortal>
       ) : null}
 
-      {manualHelp && !isConnected ? <ManualNetworkHelp onClose={() => setManualHelp(false)} /> : null}
+      {manualHelp && !isConnected ? (
+        <ModalPortal>
+          <ManualNetworkHelp onClose={() => setManualHelp(false)} />
+        </ModalPortal>
+      ) : null}
     </div>
   )
 }
