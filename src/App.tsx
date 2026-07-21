@@ -50,7 +50,7 @@ export default function App() {
   const minDelegationQuery = useReadContract({
     address: STAKE_HUB_ADDRESS,
     abi: stakeHubAbi,
-    functionName: 'minDelegationBNBChange',
+    functionName: 'minDelegationTBSChange',
   })
 
   const refreshAll = useCallback(async () => {
@@ -67,12 +67,9 @@ export default function App() {
       <main className="main">
         <section className="hero-strip">
           <div>
-            <p className="cli-kicker">vdt stake --chain {activeChain.name}</p>
+            <p className="cli-kicker">{activeChain.name}</p>
             <h1>Stake {symbol} on {activeChain.name}</h1>
-            <p>
-              Delegate to validators through the StakeHub system contract
-              <span className="mono"> {STAKE_HUB_ADDRESS}</span>.
-            </p>
+            <p>Delegate to validators through StakeHub.</p>
           </div>
           <div className="stat-row">
             <div className="stat">

@@ -13,7 +13,7 @@ export type ValidatorRow = {
   details: string
   commissionRate: number
   jailed: boolean
-  totalPooledBNB: bigint
+  totalPooledTBS: bigint
 }
 
 type Description = {
@@ -51,7 +51,7 @@ export function useValidators() {
       const rows = await Promise.all(
         operatorAddrs.map(async (operator, i) => {
           const credit = creditAddrs[i]
-          const [description, commission, basic, totalPooledBNB] = await Promise.all([
+          const [description, commission, basic, totalPooledTBS] = await Promise.all([
             client.readContract({
               address: STAKE_HUB_ADDRESS,
               abi: stakeHubAbi,
@@ -73,7 +73,7 @@ export function useValidators() {
             client.readContract({
               address: credit,
               abi: stakeCreditAbi,
-              functionName: 'totalPooledBNB',
+              functionName: 'totalPooledTBS',
             }) as Promise<bigint>,
           ])
 
@@ -85,15 +85,15 @@ export function useValidators() {
             details: description.details || '',
             commissionRate: Number(commission.rate),
             jailed: basic[1],
-            totalPooledBNB,
+            totalPooledTBS,
           } satisfies ValidatorRow
         }),
       )
 
       rows.sort((a, b) => {
         if (a.jailed !== b.jailed) return a.jailed ? 1 : -1
-        if (a.totalPooledBNB === b.totalPooledBNB) return 0
-        return a.totalPooledBNB > b.totalPooledBNB ? -1 : 1
+        if (a.totalPooledTBS === b.totalPooledTBS) return 0
+        return a.totalPooledTBS > b.totalPooledTBS ? -1 : 1
       })
 
       return { validators: rows, totalLength }

@@ -97,7 +97,7 @@ export function DelegateModal({ validator, open, onClose, onSuccess }: Props) {
             <p className="muted mono">{validator.operator}</p>
             <p className="muted">
               Wallet balance: {formatBnb(balance?.value)} {symbol} · Total staked:{' '}
-              {formatBnb(validator.totalPooledBNB)} {symbol}
+              {formatBnb(validator.totalPooledTBS)} {symbol}
             </p>
 
             <label className="field">

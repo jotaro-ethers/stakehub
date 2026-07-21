@@ -8,18 +8,30 @@ export type NetworkConfig = {
 
 const STORAGE_KEY = 'vdt.network.config'
 
-export function getEnvNetworkDefaults(): NetworkConfig {
+/** Built-in TBS Testnet — used when no browser override is saved. */
+export const BUILTIN_NETWORK: NetworkConfig = {
+  rpcUrl: 'https://tbs-testnet.tbchat.io/api/rpc',
+  chainId: 55056,
+  chainName: 'TBS Testnet',
+  nativeSymbol: 'TBS',
+  explorerUrl: '',
+}
+
+export function getDefaultNetworkConfig(): NetworkConfig {
   return {
-    rpcUrl: (import.meta.env.VITE_RPC_URL || 'http://172.28.3.167:8575/api/rpc').trim(),
-    chainId: Number(import.meta.env.VITE_CHAIN_ID || 55055),
-    chainName: import.meta.env.VITE_CHAIN_NAME?.trim() || 'VDT Chain',
-    nativeSymbol: import.meta.env.VITE_NATIVE_SYMBOL?.trim() || 'BNB',
-    explorerUrl: import.meta.env.VITE_EXPLORER_URL?.trim() || '',
+    rpcUrl: (import.meta.env.VITE_RPC_URL || BUILTIN_NETWORK.rpcUrl).trim(),
+    chainId: Number(import.meta.env.VITE_CHAIN_ID || BUILTIN_NETWORK.chainId),
+    chainName: import.meta.env.VITE_CHAIN_NAME?.trim() || BUILTIN_NETWORK.chainName,
+    nativeSymbol: import.meta.env.VITE_NATIVE_SYMBOL?.trim() || BUILTIN_NETWORK.nativeSymbol,
+    explorerUrl: import.meta.env.VITE_EXPLORER_URL?.trim() || BUILTIN_NETWORK.explorerUrl,
   }
 }
 
+/** @deprecated Prefer getDefaultNetworkConfig */
+export const getEnvNetworkDefaults = getDefaultNetworkConfig
+
 export function loadNetworkConfig(): NetworkConfig {
-  const defaults = getEnvNetworkDefaults()
+  const defaults = getDefaultNetworkConfig()
   if (typeof window === 'undefined') return defaults
 
   try {

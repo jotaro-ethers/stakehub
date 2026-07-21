@@ -1,16 +1,14 @@
 const LINE_A = [
-  'tbs-chain> stakehub status --alive',
-  'rpc://172.28.3.167 eth_blockNumber => 0x…',
-  'validate createValidator --deposit ready',
-  'delegate --to operator --amount 1 TBS',
-  'sync validators[] ok · commission check pass',
-  'wallet_switchEthereumChain chainId=55055',
+  'tbs-testnet · stakehub ready',
+  'validators sync ok',
+  'delegate · undelegate · claim',
+  'chain 55056',
+  'TBS Testnet',
 ].join('   ···   ')
 
 const LINE_B = [
-  'GET /api/rpc 200',
-  'StakeHub@0x…2002',
-  'unbondPeriod cached',
+  'StakeHub live',
+  'unbond period cached',
   'credit balance synced',
   'tx pending → mined',
   'TBS CHAIN · BLOCKCHAIN NETWORK',

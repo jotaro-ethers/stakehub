@@ -2,11 +2,11 @@ import { loadNetworkConfig } from './network'
 
 const network = loadNetworkConfig()
 
-/** Native token symbol from network config / env. */
+/** Native token symbol from network config. */
 export const nativeSymbol = network.nativeSymbol
 
 /**
- * Default create-validator deposit (human units), from env.
+ * Default create-validator deposit (human units).
  * Falls back to 2001 (typical LOCK 1 + minSelf 2000).
  */
 export const createValidatorAmountDefault = (

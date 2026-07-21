@@ -62,8 +62,8 @@ export function MyStakingPanel({
     )
   }
 
-  const totalStaked = delegations.reduce((acc, d) => acc + d.pooledBnb, 0n)
-  const totalLocked = delegations.reduce((acc, d) => acc + d.lockedBnb, 0n)
+  const totalStaked = delegations.reduce((acc, d) => acc + d.pooledTbs, 0n)
+  const totalLocked = delegations.reduce((acc, d) => acc + d.lockedTbs, 0n)
   const showTx = phase !== 'idle'
 
   function finishClaim() {
@@ -121,10 +121,10 @@ export function MyStakingPanel({
                   <div className="muted">Commission {formatCommission(row.validator.commissionRate)}</div>
                 </td>
                 <td>
-                  {formatBnb(row.pooledBnb)} {symbol}
+                  {formatBnb(row.pooledTbs)} {symbol}
                 </td>
                 <td>
-                  {formatBnb(row.lockedBnb)} {symbol}
+                  {formatBnb(row.lockedTbs)} {symbol}
                 </td>
                 <td>{row.claimable.toString()}</td>
                 <td className="row-actions">

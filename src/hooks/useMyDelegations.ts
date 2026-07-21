@@ -7,10 +7,10 @@ import type { ValidatorRow } from './useValidators'
 export type DelegationRow = {
   validator: ValidatorRow
   shares: bigint
-  pooledBnb: bigint
+  pooledTbs: bigint
   pendingUnbond: bigint
   claimable: bigint
-  lockedBnb: bigint
+  lockedTbs: bigint
 }
 
 export function useMyDelegations(validators: ValidatorRow[]) {
@@ -34,7 +34,7 @@ export function useMyDelegations(validators: ValidatorRow[]) {
             return null
           }
 
-          const [shares, pooledBnb, pendingUnbond, claimable, lockedBnb] = await Promise.all([
+          const [shares, pooledTbs, pendingUnbond, claimable, lockedTbs] = await Promise.all([
             client.readContract({
               address: validator.credit,
               abi: stakeCreditAbi,
@@ -44,7 +44,7 @@ export function useMyDelegations(validators: ValidatorRow[]) {
             client.readContract({
               address: validator.credit,
               abi: stakeCreditAbi,
-              functionName: 'getPooledBNB',
+              functionName: 'getPooledTBS',
               args: [address],
             }) as Promise<bigint>,
             client.readContract({
@@ -62,22 +62,22 @@ export function useMyDelegations(validators: ValidatorRow[]) {
             client.readContract({
               address: validator.credit,
               abi: stakeCreditAbi,
-              functionName: 'lockedBNBs',
+              functionName: 'lockedTBSs',
               args: [address, 0n],
             }) as Promise<bigint>,
           ])
 
-          if (shares === 0n && pendingUnbond === 0n && claimable === 0n && lockedBnb === 0n) {
+          if (shares === 0n && pendingUnbond === 0n && claimable === 0n && lockedTbs === 0n) {
             return null
           }
 
           return {
             validator,
             shares,
-            pooledBnb,
+            pooledTbs,
             pendingUnbond,
             claimable,
-            lockedBnb,
+            lockedTbs,
           } satisfies DelegationRow
         }),
       )

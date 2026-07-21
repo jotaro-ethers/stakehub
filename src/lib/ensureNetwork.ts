@@ -109,7 +109,7 @@ export async function ensureNetworkInWallet(
         ok: false,
         code: 'needs_manual',
         message:
-          'MetaMask requires HTTPS (or localhost) RPC to add a network automatically. Add it manually with the values below, then click Switch again.',
+          'This wallet needs an HTTPS RPC (or localhost) to add a network automatically. Add it manually with the values below, then try Switch again.',
       }
     }
     return {

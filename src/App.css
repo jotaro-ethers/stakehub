@@ -42,7 +42,8 @@
 
 .neon-cursor-tip,
 .neon-cursor-ring,
-.neon-cursor-dot {
+.neon-cursor-dot,
+.neon-food {
   position: fixed;
   top: 0;
   left: 0;
@@ -52,7 +53,7 @@
 .neon-cursor-tip {
   color: var(--accent);
   filter: drop-shadow(0 0 6px rgba(var(--accent-rgb), 0.85));
-  transition: color 0.15s ease, transform 0.05s linear;
+  transition: color 0.15s ease;
 }
 
 .neon-cursor-tip svg {
@@ -65,7 +66,6 @@
   border: 1px solid rgba(var(--accent-rgb), 0.55);
   border-radius: 50%;
   box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.25);
-  transition: width 0.15s ease, height 0.15s ease, border-color 0.15s ease;
 }
 
 .neon-cursor-dot {
@@ -76,20 +76,67 @@
   box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.7);
 }
 
+.neon-food {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #b6ffd0, #33ff66 55%, #0d5c28 100%);
+  box-shadow:
+    0 0 10px rgba(var(--accent-rgb), 0.85),
+    0 0 22px rgba(var(--accent-rgb), 0.45);
+  border: 1px solid rgba(180, 255, 200, 0.55);
+}
+
+.neon-food::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+  animation: food-ring 1.6s ease-out infinite;
+}
+
+.neon-snake-hud {
+  position: fixed;
+  right: 14px;
+  bottom: 12px;
+  z-index: 10001;
+  padding: 4px 8px;
+  border: 1px solid rgba(var(--accent-rgb), 0.4);
+  background: rgba(0, 0, 0, 0.55);
+  color: var(--accent);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-shadow: 0 0 8px rgba(var(--accent-rgb), 0.5);
+}
+
+.neon-cursor.is-chomp .neon-cursor-tip {
+  filter: drop-shadow(0 0 16px rgba(var(--accent-rgb), 1));
+}
+
 .neon-cursor.is-hover .neon-cursor-tip {
   color: #fff;
   filter: drop-shadow(0 0 10px rgba(var(--accent-rgb), 1));
 }
 
 .neon-cursor.is-hover .neon-cursor-ring {
-  width: 46px;
-  height: 46px;
   border-color: var(--accent);
   background: rgba(var(--accent-rgb), 0.08);
 }
 
 .neon-cursor.is-hover .neon-cursor-dot {
   background: var(--accent-strong);
+}
+
+@keyframes food-ring {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
 }
 
 .cli-marquee {

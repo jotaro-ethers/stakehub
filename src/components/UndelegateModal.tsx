@@ -34,7 +34,7 @@ export function UndelegateModal({ delegation, open, onClose, onSuccess }: Props)
   const sharesQuery = useReadContract({
     address: delegation?.validator.credit,
     abi: stakeCreditAbi,
-    functionName: 'getSharesByPooledBNB',
+    functionName: 'getSharesByPooledTBS',
     args: parsedBnb !== null ? [parsedBnb] : undefined,
     query: { enabled: open && parsedBnb !== null && parsedBnb > 0n },
   })
@@ -42,7 +42,7 @@ export function UndelegateModal({ delegation, open, onClose, onSuccess }: Props)
   useEffect(() => {
     if (!open || !delegation) return
     reset()
-    setAmount(formatEther(delegation.pooledBnb))
+    setAmount(formatEther(delegation.pooledTbs))
   }, [open, delegation, reset])
 
   const shares = sharesQuery.data as bigint | undefined
@@ -108,7 +108,7 @@ export function UndelegateModal({ delegation, open, onClose, onSuccess }: Props)
             </div>
 
             <p className="muted">
-              Staked: {formatBnb(delegation.pooledBnb)} {symbol} · After undelegate, {symbol} unlocks
+              Staked: {formatBnb(delegation.pooledTbs)} {symbol} · After undelegate, {symbol} unlocks
               after the unbonding period before you can claim.
             </p>
 

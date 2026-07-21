@@ -79,7 +79,7 @@ export function ValidatorTable({
                     </a>
                   ) : null}
                 </td>
-                <td>{formatBnb(v.totalPooledBNB)} {symbol}</td>
+                <td>{formatBnb(v.totalPooledTBS)} {symbol}</td>
                 <td>{formatCommission(v.commissionRate)}</td>
                 <td>
                   <span className={v.jailed ? 'status bad' : 'status ok'}>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   useAccount,
   useBalance,
@@ -21,7 +21,7 @@ export function ConnectButton() {
   const chainId = useChainId()
   const { disconnect } = useDisconnect()
   const { switchChainAsync, isPending: isSwitching, reset: resetSwitch } = useSwitchChain()
-  const { connect, isPending: isConnecting, error, reset } = useConnect()
+  const { connectAsync, isPending: isConnecting, error, reset } = useConnect()
   const connectors = useConnectors()
   const { data: balance } = useBalance({ address })
   const [open, setOpen] = useState(false)
@@ -29,6 +29,7 @@ export function ConnectButton() {
   const [networkModal, setNetworkModal] = useState(false)
   const [networkBusy, setNetworkBusy] = useState(false)
   const [networkMsg, setNetworkMsg] = useState<string | null>(null)
+  const autoEnsureKey = useRef<string | null>(null)
 
   const wrongNetwork = isConnected && chainId !== defaultChainId
   const symbol = activeChain.nativeCurrency.symbol
@@ -37,18 +38,63 @@ export function ConnectButton() {
 
   const providers = useMemo(() => dedupeConnectors(connectors), [connectors])
 
+  const addOrSwitchNetwork = useCallback(async () => {
+    setNetworkBusy(true)
+    setNetworkMsg(null)
+    resetSwitch()
+    try {
+      if (canAutoAdd) {
+        try {
+          await switchChainAsync({ chainId: defaultChainId })
+          setNetworkModal(false)
+          setNetworkMsg(null)
+          return true
+        } catch {
+          /* fall through — chain may be missing */
+        }
+      }
+
+      const result = await ensureNetworkInWallet(activeChain, activeRpcUrl)
+      if (result.ok) {
+        setNetworkModal(false)
+        setNetworkMsg(null)
+        return true
+      }
+      setNetworkModal(true)
+      setNetworkMsg(result.message)
+      return false
+    } catch (e) {
+      setNetworkModal(true)
+      setNetworkMsg((e as Error)?.message || 'Could not add / switch network.')
+      return false
+    } finally {
+      setNetworkBusy(false)
+    }
+  }, [canAutoAdd, resetSwitch, switchChainAsync])
+
   useEffect(() => {
     if (isConnected) {
       setOpen(false)
       setPendingUid(null)
+    } else {
+      autoEnsureKey.current = null
+      setNetworkModal(false)
+      setNetworkMsg(null)
     }
   }, [isConnected])
 
+  // After connect: if not on config chain, auto add + switch
   useEffect(() => {
-    if (wrongNetwork) {
-      setNetworkModal(true)
-      setNetworkMsg(null)
-    } else {
+    if (!wrongNetwork || !address) return
+    const key = `${address}:${defaultChainId}:${activeRpcUrl}`
+    if (autoEnsureKey.current === key) return
+    autoEnsureKey.current = key
+    setNetworkModal(true)
+    void addOrSwitchNetwork()
+  }, [wrongNetwork, address, addOrSwitchNetwork])
+
+  useEffect(() => {
+    if (!wrongNetwork) {
       setNetworkModal(false)
       setNetworkMsg(null)
     }
@@ -63,35 +109,6 @@ export function ConnectButton() {
     }
   }, [open])
 
-  async function addOrSwitchNetwork() {
-    setNetworkBusy(true)
-    setNetworkMsg(null)
-    resetSwitch()
-    try {
-      // Prefer wagmi when RPC is wallet-addable
-      if (canAutoAdd) {
-        try {
-          await switchChainAsync({ chainId: defaultChainId })
-          setNetworkModal(false)
-          return
-        } catch {
-          /* fall through to EIP-3085 */
-        }
-      }
-
-      const result = await ensureNetworkInWallet(activeChain, activeRpcUrl)
-      if (result.ok) {
-        setNetworkModal(false)
-        return
-      }
-      setNetworkMsg(result.message)
-    } catch (e) {
-      setNetworkMsg((e as Error)?.message || 'Could not add / switch network.')
-    } finally {
-      setNetworkBusy(false)
-    }
-  }
-
   if (isConnected && address) {
     return (
       <div className="wallet-cluster">
@@ -100,11 +117,12 @@ export function ConnectButton() {
             className="btn btn-warn"
             disabled={networkBusy || isSwitching}
             onClick={() => {
+              autoEnsureKey.current = null
               setNetworkModal(true)
               void addOrSwitchNetwork()
             }}
           >
-            {networkBusy || isSwitching ? 'Adding…' : `Add / Switch ${activeChain.name}`}
+            {networkBusy || isSwitching ? 'Switching…' : `Switch to ${activeChain.name}`}
           </button>
         ) : (
           <span className="pill">
@@ -122,7 +140,10 @@ export function ConnectButton() {
               busy={networkBusy || isSwitching}
               message={networkMsg}
               onClose={() => setNetworkModal(false)}
-              onAdd={addOrSwitchNetwork}
+              onAdd={() => {
+                autoEnsureKey.current = null
+                void addOrSwitchNetwork()
+              }}
             />
           </ModalPortal>
         ) : null}
@@ -136,18 +157,22 @@ export function ConnectButton() {
     setOpen(true)
   }
 
-  function pick(connector: Connector) {
+  async function pick(connector: Connector) {
     setPendingUid(connector.uid)
-    connect(
-      canAutoAdd ? { connector, chainId: defaultChainId } : { connector },
-      {
-        onError: () => setPendingUid(null),
-        onSuccess: () => {
-          setPendingUid(null)
-          setOpen(false)
-        },
-      },
-    )
+    try {
+      // Target configured chain during connect; fallback if wallet rejects chain add.
+      try {
+        await connectAsync({ connector, chainId: defaultChainId })
+      } catch {
+        await connectAsync({ connector })
+      }
+      setOpen(false)
+      // If still wrong network, the effect below auto add + switch.
+    } catch {
+      /* connect cancelled / failed — error shown via useConnect */
+    } finally {
+      setPendingUid(null)
+    }
   }
 
   return (
@@ -194,7 +219,7 @@ export function ConnectButton() {
                       type="button"
                       className="wallet-option"
                       disabled={isConnecting}
-                      onClick={() => pick(connector)}
+                      onClick={() => void pick(connector)}
                     >
                       <span className="wallet-option-icon">
                         {connector.icon ? (
@@ -216,10 +241,10 @@ export function ConnectButton() {
               </div>
 
               {error ? <p className="error-inline wallet-picker-error">{error.message}</p> : null}
-              {rpcHint ? <p className="wallet-picker-note">{rpcHint}</p> : null}
               <p className="wallet-picker-note">
-                Target: {activeChain.name} (chainId {activeChain.id})
+                Required network: {activeChain.name}
               </p>
+              {rpcHint ? <p className="wallet-picker-note">{rpcHint}</p> : null}
             </div>
           </div>
         </ModalPortal>
@@ -241,7 +266,7 @@ function NetworkSetupModal({
 }) {
   const [copied, setCopied] = useState<string | null>(null)
   const hexId = `0x${defaultChainId.toString(16)}`
-  const needsManual = Boolean(message && /HTTPS|manually|localhost/i.test(message))
+  const showManual = !isWalletAddableRpc(activeRpcUrl) || Boolean(message)
 
   async function copy(label: string, value: string) {
     try {
@@ -279,8 +304,8 @@ function NetworkSetupModal({
       >
         <header className="wallet-picker-head">
           <div>
-            <p className="sheet-kicker">Wrong network</p>
-            <h2 id="network-setup-title">Add {activeChain.name} to wallet</h2>
+            <p className="sheet-kicker">Required network</p>
+            <h2 id="network-setup-title">Switch to {activeChain.name}</h2>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Close">
             ✕
@@ -289,8 +314,8 @@ function NetworkSetupModal({
 
         <div className="wallet-picker-list">
           <p className="muted" style={{ margin: '0 2px 6px' }}>
-            Your wallet is on another chain. Approve the MetaMask prompt to add / switch to{' '}
-            {activeChain.name} (chainId {defaultChainId}).
+            Switch to <strong>{activeChain.name}</strong> to continue.
+            Approve the wallet prompt to add and switch automatically.
           </p>
 
           <button
@@ -300,16 +325,15 @@ function NetworkSetupModal({
             disabled={busy}
             onClick={onAdd}
           >
-            {busy ? 'Waiting for wallet…' : 'Add / Switch in MetaMask'}
+            {busy ? 'Waiting for wallet…' : 'Add + Switch network'}
           </button>
 
           {message ? <p className="error-inline wallet-picker-error">{message}</p> : null}
 
-          {needsManual || !isWalletAddableRpc(activeRpcUrl) ? (
+          {showManual ? (
             <>
               <p className="muted" style={{ margin: '8px 2px 0' }}>
-                If MetaMask blocks auto-add (HTTP LAN RPC), add the network manually:
-                Settings → Networks → Add a network manually. Then press the button above again.
+                If the wallet cannot add the network automatically, add it manually then try again.
               </p>
               <button type="button" className="btn btn-ghost" style={{ width: '100%' }} onClick={copyAll}>
                 {copied === 'All' ? 'Copied all fields' : 'Copy all network fields'}
